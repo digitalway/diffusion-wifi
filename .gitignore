@@ -1,0 +1,29 @@
+# Environnements virtuels et caches Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# Binaire MediaMTX (téléchargé automatiquement par setup.bat)
+mediamtx/
+*.zip
+
+# Fichiers générés à l'exécution et configuration locale
+logs/
+*.log
+stream/
+screenshots/
+config.json
+
+# Anciens prototypes locaux
+stream.py
+server.py
+server_v2.py
+server_iptv.py
+server_firestick.py
+server_remote.py
+dashboard.html
+dashboard_firestick.html
+dashboard_iptv.html
+dashboard_multi.html
+dashboard_remote.html

@@ -1,0 +1,1215 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fire Stick · Diffusion Wi-Fi</title>
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js"></script>
+  <style>
+    :root {
+      --bg: #0b0e14;
+      --surface: #131823;
+      --surface-2: #1b2232;
+      --surface-3: #242d42;
+      --border: rgba(255, 255, 255, 0.08);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --green: #22c55e;
+      --red: #ef4444;
+      --amber: #f59e0b;
+      --radius: 14px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: radial-gradient(circle at top left, #131c31 0%, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.45;
+    }
+
+    .app {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* Header */
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 18px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+      display: grid;
+      place-items: center;
+      font-size: 20px;
+      flex-shrink: 0;
+    }
+
+    .brand h1 {
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .brand .sub {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .status-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+
+    .pill.live {
+      color: #bbf7d0;
+      background: rgba(34, 197, 94, 0.14);
+      border-color: rgba(34, 197, 94, 0.35);
+    }
+
+    .pill.offline {
+      color: #fecaca;
+      background: rgba(239, 68, 68, 0.12);
+      border-color: rgba(239, 68, 68, 0.3);
+    }
+
+    .pill.warn {
+      color: #fde68a;
+      background: rgba(245, 158, 11, 0.12);
+      border-color: rgba(245, 158, 11, 0.3);
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    .pill.live .dot {
+      box-shadow: 0 0 8px var(--green);
+      animation: pulse 1.8s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+
+    /* Buttons */
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      border: none;
+      color: var(--text);
+      transition: background 0.15s, transform 0.1s, border-color 0.15s;
+    }
+
+    button:active { transform: scale(0.96); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: 9px;
+      font-size: 13px;
+      font-weight: 600;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+    }
+
+    .btn:hover { background: var(--surface-3); }
+    .btn-primary { background: var(--accent); border-color: transparent; }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-danger { background: rgba(239, 68, 68, 0.18); color: #fecaca; border-color: rgba(239, 68, 68, 0.35); }
+    .btn-danger:hover { background: rgba(239, 68, 68, 0.3); }
+    .btn-sm { padding: 6px 10px; font-size: 12px; }
+
+    /* Main Grid */
+    .main-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 340px;
+      gap: 16px;
+      align-items: start;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+
+    /* Video Player */
+    .video-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    video {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+      background: #000;
+    }
+
+    .video-overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      background: rgba(8, 10, 16, 0.72);
+      backdrop-filter: blur(4px);
+      text-align: center;
+      padding: 20px;
+      transition: opacity 0.2s;
+    }
+
+    .video-overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .unmute-banner {
+      position: absolute;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 10px 18px;
+      border-radius: 999px;
+      background: rgba(59, 130, 246, 0.94);
+      color: #fff;
+      font-weight: 700;
+      font-size: 14px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      display: none;
+      align-items: center;
+      gap: 8px;
+      z-index: 5;
+    }
+
+    .unmute-banner.visible { display: inline-flex; }
+
+    .player-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 16px;
+      border-top: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.015);
+    }
+
+    .player-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .mode-switch {
+      display: inline-flex;
+      background: var(--surface-2);
+      padding: 3px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+    }
+
+    .mode-switch button {
+      padding: 5px 10px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 600;
+      background: transparent;
+      color: var(--muted);
+    }
+
+    .mode-switch button.active {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .volume-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    input[type="range"] {
+      width: 82px;
+      accent-color: var(--accent);
+    }
+
+    /* Remote Card */
+    .remote-card {
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .section-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .adb-box {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .adb-row {
+      display: flex;
+      gap: 6px;
+    }
+
+    .input {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      color: var(--text);
+      font-size: 13px;
+      outline: none;
+    }
+
+    .input:focus { border-color: var(--accent); }
+
+    select.input { cursor: pointer; }
+
+    /* D-Pad */
+    .dpad {
+      display: grid;
+      grid-template-columns: repeat(3, 64px);
+      grid-template-rows: repeat(3, 56px);
+      gap: 8px;
+      justify-content: center;
+      margin: 4px 0;
+    }
+
+    .dpad button {
+      border-radius: 14px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      font-size: 18px;
+      font-weight: 700;
+    }
+
+    .dpad button:hover { background: var(--surface-3); }
+
+    .dpad .ok-btn {
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent), #6366f1);
+      border-color: transparent;
+      font-size: 15px;
+      box-shadow: 0 4px 16px rgba(59, 130, 246, 0.35);
+    }
+
+    .dpad .ok-btn:hover { filter: brightness(1.1); }
+
+    .remote-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .remote-row.cols-4 {
+      grid-template-columns: repeat(4, 1fr);
+    }
+
+    .rbtn {
+      padding: 11px 8px;
+      border-radius: 10px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      font-weight: 600;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+    }
+
+    .rbtn:hover { background: var(--surface-3); }
+    .rbtn .ico { font-size: 16px; }
+
+    .kbd-hint {
+      font-size: 11px;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    /* Bottom Panels */
+    .bottom-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .panel {
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .share-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 8px 10px;
+    }
+
+    .share-meta {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .share-label {
+      font-size: 11px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .share-url {
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 12px;
+      color: #93c5fd;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .field label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    details.logs-box {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+
+    details.logs-box summary {
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    pre.log-pre {
+      margin-top: 8px;
+      background: #080a0f;
+      border-radius: 8px;
+      padding: 10px;
+      font-size: 11px;
+      color: #cbd5e1;
+      max-height: 180px;
+      overflow: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: var(--surface-3);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: all 0.2s;
+      z-index: 100;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    @media (max-width: 980px) {
+      .main-grid { grid-template-columns: 1fr; }
+      .bottom-grid { grid-template-columns: 1fr; }
+      .form-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- En-tête -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon">📺</div>
+        <div>
+          <h1>Fire Stick · Diffusion Wi-Fi</h1>
+          <div class="sub" id="activeSourceLabel">Détection de la capture HDMI…</div>
+        </div>
+      </div>
+
+      <div class="status-strip">
+        <span class="pill offline" id="streamBadge"><span class="dot"></span><span id="streamBadgeText">Hors ligne</span></span>
+        <span class="pill" id="viewerBadge">👥 0 spectateur</span>
+        <button class="btn btn-primary btn-sm" id="btnToggleStream" onclick="toggleStream()">▶ Démarrer</button>
+        <button class="btn btn-sm" onclick="restartStream()" title="Redémarrer la capture">🔄</button>
+      </div>
+    </header>
+
+    <!-- Lecteur + Télécommande -->
+    <main class="main-grid">
+      <!-- Lecteur vidéo -->
+      <section class="card">
+        <div class="video-wrap" id="videoWrap">
+          <video id="video" autoplay playsinline muted></video>
+          <button class="unmute-banner" id="unmuteBanner" onclick="enableAudio()">
+            🔊 Cliquer pour activer le son
+          </button>
+          <div class="video-overlay" id="videoOverlay">
+            <div style="font-size: 36px;">📡</div>
+            <div id="overlayMsg" style="font-weight: 600; font-size: 15px;">Connexion au flux en direct…</div>
+            <button class="btn btn-primary" onclick="connectPlayer()">Reconnecter le lecteur</button>
+          </div>
+        </div>
+
+        <div class="player-bar">
+          <div class="player-controls">
+            <div class="mode-switch">
+              <button id="modeWebRTC" class="active" onclick="setPlayerMode('webrtc')">⚡ WebRTC (&lt;0.5s)</button>
+              <button id="modeHLS" onclick="setPlayerMode('hls')">📶 HLS (Compatible)</button>
+            </div>
+            <button class="btn btn-sm" onclick="connectPlayer()">↻ Recharger</button>
+          </div>
+
+          <div class="player-controls">
+            <div class="volume-group">
+              <button class="btn btn-sm" id="btnMute" onclick="toggleMute()">🔇</button>
+              <input type="range" id="volumeSlider" min="0" max="1" step="0.05" value="1" oninput="setVolume(this.value)" />
+            </div>
+            <button class="btn btn-sm" onclick="toggleFullscreen()">⛶ Plein écran</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Télécommande Fire Stick (ADB) -->
+      <aside class="card remote-card">
+        <div class="section-title">
+          <span>🎮 Télécommande Fire Stick</span>
+          <span class="pill offline" id="adbBadge"><span class="dot"></span><span id="adbBadgeText">ADB off</span></span>
+        </div>
+
+        <div class="adb-box">
+          <div style="font-size: 11px; color: var(--muted);">
+            IP du Fire Stick (Paramètres → Mon Fire TV → À propos → Réseau)
+          </div>
+          <div class="adb-row">
+            <input type="text" class="input" id="adbIpInput" placeholder="ex: 10.0.0.42" />
+            <button class="btn btn-primary btn-sm" id="btnAdbConnect" onclick="connectAdb()">Connecter</button>
+          </div>
+        </div>
+
+        <!-- D-Pad aligné -->
+        <div class="dpad">
+          <div></div>
+          <button onclick="sendKey('up')" title="Haut (↑)">▲</button>
+          <div></div>
+
+          <button onclick="sendKey('left')" title="Gauche (←)">◀</button>
+          <button class="ok-btn" onclick="sendKey('ok')" title="OK (Entrée)">OK</button>
+          <button onclick="sendKey('right')" title="Droite (→)">▶</button>
+
+          <div></div>
+          <button onclick="sendKey('down')" title="Bas (↓)">▼</button>
+          <div></div>
+        </div>
+
+        <!-- Navigation -->
+        <div class="remote-row">
+          <button class="rbtn" onclick="sendKey('back')"><span class="ico">↩</span>Retour</button>
+          <button class="rbtn" onclick="sendKey('home')"><span class="ico">🏠</span>Accueil</button>
+          <button class="rbtn" onclick="sendKey('menu')"><span class="ico">☰</span>Menu</button>
+        </div>
+
+        <!-- Lecture média -->
+        <div class="remote-row">
+          <button class="rbtn" onclick="sendKey('rewind')"><span class="ico">⏪</span>Recul</button>
+          <button class="rbtn" onclick="sendKey('play_pause')"><span class="ico">⏯</span>Play/Pause</button>
+          <button class="rbtn" onclick="sendKey('fast_forward')"><span class="ico">⏩</span>Avance</button>
+        </div>
+
+        <!-- Chaînes / Volume / Veille -->
+        <div class="remote-row cols-4">
+          <button class="rbtn" onclick="sendKey('ch_down')"><span class="ico">CH−</span></button>
+          <button class="rbtn" onclick="sendKey('ch_up')"><span class="ico">CH+</span></button>
+          <button class="rbtn" onclick="sendKey('vol_down')"><span class="ico">🔉</span></button>
+          <button class="rbtn" onclick="sendKey('vol_up')"><span class="ico">🔊</span></button>
+        </div>
+
+        <!-- Envoi de texte -->
+        <div class="adb-row">
+          <input type="text" class="input" id="remoteTextInput" placeholder="Envoyer du texte (recherche)…" onkeydown="if(event.key==='Enter') sendText()" />
+          <button class="btn btn-sm" onclick="sendText()">Envoyer</button>
+        </div>
+
+        <div class="kbd-hint">
+          Clavier actif : flèches, Entrée, Retour arrière, Espace
+        </div>
+      </aside>
+    </main>
+
+    <!-- Partage Wi-Fi + Paramètres de capture -->
+    <section class="bottom-grid">
+      <div class="card panel">
+        <div class="section-title">
+          <span>📡 Regarder sur n'importe quel appareil du Wi-Fi</span>
+          <a class="btn btn-sm" href="/playlist.m3u" download style="text-decoration:none; color:var(--text);">⬇ Playlist .M3U</a>
+        </div>
+
+        <div class="share-item">
+          <div class="share-meta">
+            <div class="share-label">Navigateur (téléphone, tablette, PC, télécommande incluse)</div>
+            <div class="share-url" id="urlDashboard">—</div>
+          </div>
+          <button class="btn btn-sm" onclick="copyUrl('urlDashboard')">Copier</button>
+        </div>
+
+        <div class="share-item">
+          <div class="share-meta">
+            <div class="share-label">VLC / Kodi / TiviMate (RTSP basse latence)</div>
+            <div class="share-url" id="urlRtsp">—</div>
+          </div>
+          <button class="btn btn-sm" onclick="copyUrl('urlRtsp')">Copier</button>
+        </div>
+
+        <div class="share-item">
+          <div class="share-meta">
+            <div class="share-label">Smart TV / Safari / Apps IPTV (HLS .m3u8)</div>
+            <div class="share-url" id="urlHls">—</div>
+          </div>
+          <button class="btn btn-sm" onclick="copyUrl('urlHls')">Copier</button>
+        </div>
+      </div>
+
+      <div class="card panel">
+        <div class="section-title">
+          <span>⚙️ Source & Qualité de capture</span>
+          <button class="btn btn-sm" onclick="loadDevices()">↻ Détecter USB</button>
+        </div>
+
+        <div class="form-grid">
+          <div class="field">
+            <label for="selVideo">Source vidéo</label>
+            <select class="input" id="selVideo"></select>
+          </div>
+          <div class="field">
+            <label for="selAudio">Source audio</label>
+            <select class="input" id="selAudio"></select>
+          </div>
+          <div class="field">
+            <label for="selQuality">Qualité</label>
+            <select class="input" id="selQuality"></select>
+          </div>
+        </div>
+
+        <div style="display:flex; justify-content:flex-end; gap:8px;">
+          <button class="btn btn-primary btn-sm" onclick="applySettings()">Appliquer & redémarrer</button>
+        </div>
+
+        <details class="logs-box" ontoggle="if(this.open) loadLogs()">
+          <summary>Logs techniques (FFmpeg & MediaMTX)</summary>
+          <pre class="log-pre" id="logsOutput">Chargement…</pre>
+        </details>
+      </div>
+    </section>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const host = window.location.hostname;
+    let ports = { http: 8000, webrtc: 8889, hls: 8888, rtsp: 8554 };
+    let streamName = "firestick";
+    let playerMode = "webrtc"; // 'webrtc' | 'hls'
+    let pc = null;
+    let hls = null;
+    let reconnectTimer = null;
+    let streamIsRunning = false;
+    let userHasUnmuted = false;
+    let settingsInitialized = false;
+
+    const video = document.getElementById("video");
+    const overlay = document.getElementById("videoOverlay");
+    const overlayMsg = document.getElementById("overlayMsg");
+    const unmuteBanner = document.getElementById("unmuteBanner");
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.remove("show"), 2200);
+    }
+
+    function showOverlay(msg) {
+      overlayMsg.textContent = msg;
+      overlay.classList.remove("hidden");
+    }
+
+    function hideOverlay() {
+      overlay.classList.add("hidden");
+    }
+
+    function cleanupPlayer() {
+      clearTimeout(reconnectTimer);
+      if (pc) {
+        try { pc.close(); } catch (_) {}
+        pc = null;
+      }
+      if (hls) {
+        try { hls.destroy(); } catch (_) {}
+        hls = null;
+      }
+      video.srcObject = null;
+      video.removeAttribute("src");
+    }
+
+    function setPlayerMode(mode) {
+      playerMode = mode;
+      document.getElementById("modeWebRTC").classList.toggle("active", mode === "webrtc");
+      document.getElementById("modeHLS").classList.toggle("active", mode === "hls");
+      connectPlayer();
+    }
+
+    function updateMuteUI() {
+      const muted = video.muted || video.volume === 0;
+      document.getElementById("btnMute").textContent = muted ? "🔇" : "🔊";
+      unmuteBanner.classList.toggle("visible", muted && !userHasUnmuted && overlay.classList.contains("hidden"));
+      if (!muted) {
+        unmuteBanner.classList.remove("visible");
+      }
+    }
+
+    function enableAudio() {
+      userHasUnmuted = true;
+      video.muted = false;
+      if (video.volume === 0) video.volume = 1;
+      document.getElementById("volumeSlider").value = video.volume;
+      video.play().catch(() => {});
+      updateMuteUI();
+    }
+
+    function toggleMute() {
+      userHasUnmuted = true;
+      video.muted = !video.muted;
+      updateMuteUI();
+    }
+
+    function setVolume(val) {
+      userHasUnmuted = true;
+      video.volume = parseFloat(val);
+      video.muted = video.volume === 0;
+      updateMuteUI();
+    }
+
+    function toggleFullscreen() {
+      const wrap = document.getElementById("videoWrap");
+      if (!document.fullscreenElement) {
+        (wrap.requestFullscreen || video.webkitEnterFullscreen || (() => {})).call(wrap);
+      } else {
+        document.exitFullscreen();
+      }
+    }
+
+    async function connectWebRTC() {
+      cleanupPlayer();
+      showOverlay("Connexion WebRTC ultra basse latence…");
+
+      const whepUrl = `http://${host}:${ports.webrtc}/${streamName}/whep`;
+      const peer = new RTCPeerConnection({ iceServers: [] });
+      pc = peer;
+
+      peer.addTransceiver("video", { direction: "recvonly" });
+      peer.addTransceiver("audio", { direction: "recvonly" });
+
+      peer.ontrack = (evt) => {
+        if (evt.streams && evt.streams[0]) {
+          video.srcObject = evt.streams[0];
+          video.muted = !userHasUnmuted;
+          video.play().then(() => {
+            hideOverlay();
+            if (video.muted && !userHasUnmuted) {
+              unmuteBanner.classList.add("visible");
+            }
+            updateMuteUI();
+          }).catch(() => {
+            video.muted = true;
+            video.play().catch(() => {});
+            hideOverlay();
+            unmuteBanner.classList.add("visible");
+            updateMuteUI();
+          });
+        }
+      };
+
+      peer.oniceconnectionstatechange = () => {
+        if (peer !== pc) return;
+        const st = peer.iceConnectionState;
+        if (st === "connected" || st === "completed") {
+          hideOverlay();
+        } else if (st === "disconnected" || st === "failed" || st === "closed") {
+          showOverlay("Flux interrompu — reconnexion…");
+          scheduleReconnect(2000);
+        }
+      };
+
+      try {
+        const offer = await peer.createOffer();
+        await peer.setLocalDescription(offer);
+
+        // Attendre brièvement les candidats ICE locaux
+        await new Promise((resolve) => {
+          if (peer.iceGatheringState === "complete") return resolve();
+          const timer = setTimeout(resolve, 600);
+          peer.onicegatheringstatechange = () => {
+            if (peer.iceGatheringState === "complete") {
+              clearTimeout(timer);
+              resolve();
+            }
+          };
+        });
+
+        const res = await fetch(whepUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/sdp" },
+          body: peer.localDescription.sdp,
+        });
+
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+
+        const answerSdp = await res.text();
+        if (peer !== pc) return;
+        await peer.setRemoteDescription({ type: "answer", sdp: answerSdp });
+      } catch (err) {
+        console.warn("[WebRTC] Erreur:", err);
+        if (peer !== pc) return;
+        showOverlay("En attente du flux Fire Stick…");
+        scheduleReconnect(2500);
+      }
+    }
+
+    function connectHLS() {
+      cleanupPlayer();
+      showOverlay("Chargement du flux HLS…");
+      const hlsUrl = `http://${host}:${ports.hls}/${streamName}/index.m3u8`;
+
+      if (typeof Hls !== "undefined" && Hls.isSupported()) {
+        hls = new Hls({
+          lowLatencyMode: true,
+          liveSyncDurationCount: 2,
+          liveMaxLatencyDurationCount: 4,
+          backBufferLength: 10,
+        });
+        hls.loadSource(hlsUrl);
+        hls.attachMedia(video);
+        hls.on(Hls.Events.MANIFEST_PARSED, () => {
+          video.muted = !userHasUnmuted;
+          video.play().catch(() => {});
+          hideOverlay();
+          if (video.muted && !userHasUnmuted) unmuteBanner.classList.add("visible");
+          updateMuteUI();
+        });
+        hls.on(Hls.Events.ERROR, (_, data) => {
+          if (data.fatal) {
+            showOverlay("En attente du flux HLS…");
+            scheduleReconnect(2500);
+          }
+        });
+      } else if (video.canPlayType("application/vnd.apple.mpegurl")) {
+        video.src = hlsUrl;
+        video.muted = !userHasUnmuted;
+        video.play().catch(() => {});
+        hideOverlay();
+        if (video.muted && !userHasUnmuted) unmuteBanner.classList.add("visible");
+      } else {
+        showOverlay("HLS non supporté par ce navigateur.");
+      }
+    }
+
+    function connectPlayer() {
+      if (playerMode === "webrtc") {
+        connectWebRTC();
+      } else {
+        connectHLS();
+      }
+    }
+
+    function scheduleReconnect(delayMs) {
+      clearTimeout(reconnectTimer);
+      reconnectTimer = setTimeout(() => {
+        if (streamIsRunning) connectPlayer();
+      }, delayMs);
+    }
+
+    // ============ API STATUS & SETTINGS ============
+
+    async function refreshStatus() {
+      try {
+        const res = await fetch("/api/status");
+        const data = await res.json();
+        ports = data.ports || ports;
+        streamName = data.stream_name || streamName;
+
+        const ready = Boolean(data.stream && data.stream.ready);
+        const running = Boolean(data.ffmpeg_running);
+        const wasReady = streamIsRunning;
+        streamIsRunning = running && ready;
+
+        const badge = document.getElementById("streamBadge");
+        const badgeText = document.getElementById("streamBadgeText");
+        const btnToggle = document.getElementById("btnToggleStream");
+
+        if (ready && running) {
+          badge.className = "pill live";
+          badgeText.textContent = "EN DIRECT";
+          btnToggle.textContent = "⏹ Arrêter";
+          btnToggle.className = "btn btn-danger btn-sm";
+        } else if (running) {
+          badge.className = "pill warn";
+          badgeText.textContent = "Démarrage…";
+          btnToggle.textContent = "⏹ Arrêter";
+          btnToggle.className = "btn btn-danger btn-sm";
+        } else {
+          badge.className = "pill offline";
+          badgeText.textContent = "Arrêté";
+          btnToggle.textContent = "▶ Démarrer";
+          btnToggle.className = "btn btn-primary btn-sm";
+        }
+
+        const viewers = (data.stream && data.stream.viewers) || 0;
+        document.getElementById("viewerBadge").textContent =
+          `👥 ${viewers} spectateur${viewers > 1 ? "s" : ""}`;
+
+        const vDev = (data.active_devices && data.active_devices.video) || "—";
+        const aDev = (data.active_devices && data.active_devices.audio) || "Sans audio";
+        const q = (data.config && data.config.quality) || "1080p30";
+        document.getElementById("activeSourceLabel").textContent =
+          `${vDev} · ${aDev} · ${q}`;
+
+        document.getElementById("urlDashboard").textContent = data.urls.dashboard;
+        document.getElementById("urlRtsp").textContent = data.urls.rtsp;
+        document.getElementById("urlHls").textContent = data.urls.hls;
+
+        if (!settingsInitialized) {
+          settingsInitialized = true;
+          const ipInput = document.getElementById("adbIpInput");
+          if (data.config.firestick_ip && !ipInput.value) {
+            ipInput.value = data.config.firestick_ip;
+          }
+          populatePresets(data.presets, data.config.quality);
+          await loadDevices(data.config);
+          if (ready) connectPlayer();
+          else showOverlay(running ? "Démarrage du flux…" : "Capture arrêtée — cliquez sur Démarrer");
+        } else if (ready && !wasReady) {
+          connectPlayer();
+        }
+      } catch (e) {
+        console.error("Status error:", e);
+      }
+    }
+
+    function populatePresets(presets, current) {
+      const sel = document.getElementById("selQuality");
+      sel.innerHTML = "";
+      Object.entries(presets || {}).forEach(([key, info]) => {
+        const opt = document.createElement("option");
+        opt.value = key;
+        opt.textContent = info.label;
+        if (key === current) opt.selected = true;
+        sel.appendChild(opt);
+      });
+    }
+
+    async function loadDevices(cfg) {
+      try {
+        const res = await fetch("/api/devices");
+        const devs = await res.json();
+
+        const selV = document.getElementById("selVideo");
+        const curV = (cfg && cfg.video_device) || selV.value || "auto";
+        selV.innerHTML = `<option value="auto">Automatique (USB Video)</option>`;
+        (devs.video || []).forEach((d) => {
+          const opt = document.createElement("option");
+          opt.value = d;
+          opt.textContent = d;
+          selV.appendChild(opt);
+        });
+        selV.value = curV;
+
+        const selA = document.getElementById("selAudio");
+        const curA = (cfg && cfg.audio_device) || selA.value || "auto";
+        selA.innerHTML = `
+          <option value="auto">Automatique (HDMI USB Audio)</option>
+          <option value="none">Sans audio</option>
+        `;
+        (devs.audio || []).forEach((d) => {
+          const opt = document.createElement("option");
+          opt.value = d;
+          opt.textContent = d;
+          selA.appendChild(opt);
+        });
+        selA.value = curA;
+      } catch (e) {
+        console.error("Devices error:", e);
+      }
+    }
+
+    async function toggleStream() {
+      const endpoint = streamIsRunning ? "/api/stream/stop" : "/api/stream/start";
+      const res = await fetch(endpoint, { method: "POST" });
+      const data = await res.json();
+      if (data.ok) {
+        showToast(streamIsRunning ? "Capture arrêtée" : "Capture démarrée !");
+        if (endpoint.endsWith("/stop")) {
+          cleanupPlayer();
+          showOverlay("Capture arrêtée");
+        } else {
+          setTimeout(connectPlayer, 1500);
+        }
+      } else {
+        showToast("Erreur: " + (data.error || "échec"));
+      }
+      refreshStatus();
+    }
+
+    async function restartStream() {
+      showToast("Redémarrage de la capture…");
+      await fetch("/api/stream/restart", { method: "POST" });
+      setTimeout(connectPlayer, 1800);
+      refreshStatus();
+    }
+
+    async function applySettings() {
+      const payload = {
+        video_device: document.getElementById("selVideo").value,
+        audio_device: document.getElementById("selAudio").value,
+        quality: document.getElementById("selQuality").value,
+      };
+      showToast("Application des réglages…");
+      await fetch("/api/settings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      setTimeout(connectPlayer, 1800);
+      refreshStatus();
+    }
+
+    // ============ ADB TÉLÉCOMMANDE ============
+
+    async function refreshAdb() {
+      try {
+        const res = await fetch("/api/adb/status");
+        const data = await res.json();
+        const badge = document.getElementById("adbBadge");
+        const text = document.getElementById("adbBadgeText");
+
+        if (data.connected) {
+          badge.className = "pill live";
+          text.textContent = data.model ? `ADB · ${data.model}` : "ADB connecté";
+        } else if (data.state === "unauthorized") {
+          badge.className = "pill warn";
+          text.textContent = "Autoriser sur TV";
+        } else {
+          badge.className = "pill offline";
+          text.textContent = "ADB non connecté";
+        }
+      } catch (_) {}
+    }
+
+    async function connectAdb() {
+      const ip = document.getElementById("adbIpInput").value.trim();
+      if (!ip) {
+        showToast("Entre l'IP du Fire Stick (ex: 10.0.0.42)");
+        return;
+      }
+      const btn = document.getElementById("btnAdbConnect");
+      btn.disabled = true;
+      btn.textContent = "…";
+      try {
+        const res = await fetch("/api/adb/connect", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ip }),
+        });
+        const data = await res.json();
+        showToast(data.ok ? `✅ Fire Stick connecté (${data.target})` : `❌ ${data.message || data.error}`);
+        refreshAdb();
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Connecter";
+      }
+    }
+
+    function sendKey(key) {
+      fetch(`/api/remote/key/${encodeURIComponent(key)}`, { method: "POST" })
+        .then((r) => r.json())
+        .then((d) => {
+          if (!d.ok) showToast(`ADB: ${d.error || d.message || "non connecté"}`);
+        })
+        .catch(() => {});
+    }
+
+    async function sendText() {
+      const input = document.getElementById("remoteTextInput");
+      const text = input.value.trim();
+      if (!text) return;
+      const res = await fetch("/api/remote/text", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text }),
+      });
+      const data = await res.json();
+      if (data.ok) {
+        input.value = "";
+        showToast(`Texte envoyé : "${text}"`);
+      } else {
+        showToast(`Erreur ADB : ${data.error || data.message}`);
+      }
+    }
+
+    // Raccourcis clavier (ignorés quand on tape dans un champ)
+    document.addEventListener("keydown", (e) => {
+      const tag = (document.activeElement && document.activeElement.tagName) || "";
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      const map = {
+        ArrowUp: "up",
+        ArrowDown: "down",
+        ArrowLeft: "left",
+        ArrowRight: "right",
+        Enter: "ok",
+        Backspace: "back",
+        Escape: "back",
+        Home: "home",
+        " ": "play_pause",
+      };
+      if (map[e.key]) {
+        e.preventDefault();
+        sendKey(map[e.key]);
+      }
+    });
+
+    function copyUrl(elId) {
+      const text = document.getElementById(elId).textContent;
+      if (!text || text === "—") return;
+      navigator.clipboard.writeText(text).then(
+        () => showToast("Lien copié !"),
+        () => showToast("Copie impossible")
+      );
+    }
+
+    async function loadLogs() {
+      try {
+        const res = await fetch("/api/logs");
+        const data = await res.json();
+        document.getElementById("logsOutput").textContent =
+          `=== MEDIAMTX ===\n${data.mediamtx || "(vide)"}\n\n=== FFMPEG ===\n${data.ffmpeg || "(vide)"}`;
+      } catch (_) {}
+    }
+
+    // Démarrage
+    refreshStatus();
+    refreshAdb();
+    setInterval(refreshStatus, 4000);
+    setInterval(refreshAdb, 8000);
+  </script>
+</body>
+</html>

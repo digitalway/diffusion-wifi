@@ -1,0 +1,40 @@
+# Configuration MediaMTX pour Diffusion Wi-Fi Fire Stick
+logLevel: info
+logDestinations: [stdout]
+
+# API locale (utilisée par le serveur FastAPI pour connaître l'état et le nombre de spectateurs)
+api: true
+apiAddress: 127.0.0.1:9997
+
+# RTSP (publication FFmpeg + lecture VLC / IPTV sur le Wi-Fi)
+rtsp: true
+rtspTransports: [udp, tcp]
+rtspAddress: :8554
+rtpAddress: :8010
+rtcpAddress: :8011
+
+# Protocoles inutilisés désactivés
+rtmp: false
+srt: false
+moq: false
+
+# HLS basse latence (fallback navigateur, Smart TV, lecteurs IPTV)
+hls: true
+hlsAddress: :8888
+hlsAllowOrigins: ["*"]
+hlsVariant: lowLatency
+hlsSegmentCount: 7
+hlsSegmentDuration: 1s
+hlsPartDuration: 200ms
+
+# WebRTC ultra basse latence (< 0.5s dans les navigateurs PC / iOS / Android)
+webrtc: true
+webrtcAddress: :8889
+webrtcAllowOrigins: ["*"]
+webrtcLocalUDPAddress: :8189
+webrtcLocalTCPAddress: :8189
+webrtcIPsFromInterfaces: true
+webrtcICEServers2: []
+
+paths:
+  all_others:
